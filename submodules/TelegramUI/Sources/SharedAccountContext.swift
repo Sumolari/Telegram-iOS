@@ -182,6 +182,27 @@ private enum AddedAccountsResult {
 
 private var testHasInstance = false
 
+// Tells Telegram's servers which APNs gateway the device tokens belong to. iOS gives
+// sandbox tokens to an app signed with a development profile, whose aps-environment
+// is "development". A sideloaded release build is signed like that (AltStore signs
+// with a development certificate), so the signed profile decides, not only DEBUG.
+// An App Store build has no embedded.mobileprovision.
+private let apsUsesSandboxEnvironment: Bool = {
+    #if DEBUG
+    return true
+    #else
+    guard let profileUrl = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+          let profileData = try? Data(contentsOf: profileUrl, options: .mappedIfSafe),
+          let plistStart = profileData.range(of: Data("<?xml".utf8)),
+          let plistEnd = profileData.range(of: Data("</plist>".utf8), in: plistStart.lowerBound ..< profileData.endIndex),
+          let profile = try? PropertyListSerialization.propertyList(from: profileData.subdata(in: plistStart.lowerBound ..< plistEnd.upperBound), format: nil) as? [String: Any],
+          let entitlements = profile["Entitlements"] as? [String: Any] else {
+        return false
+    }
+    return entitlements["aps-environment"] as? String == "development"
+    #endif
+}()
+
 public final class SharedAccountContextImpl: SharedAccountContext {
     public let mainWindow: Window1?
     public let applicationBindings: TelegramApplicationBindings
@@ -408,15 +429,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             guard let data else {
                 return nil
             }
-            let sandbox: Bool
-            #if DEBUG
-            sandbox = true
-            #else
-            sandbox = false
-            #endif
             return AuthorizationCodePushNotificationConfiguration(
                 token: hexString(data),
-                isSandbox: sandbox
+                isSandbox: apsUsesSandboxEnvironment
             )
         })
                 
@@ -1939,13 +1954,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func updateNotificationTokensRegistration() {
-        let sandbox: Bool
-        #if DEBUG
-        sandbox = true
-        #else
-        sandbox = false
-        #endif
-        
+        let sandbox = apsUsesSandboxEnvironment
+
         let settings = self.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.inAppNotificationSettings])
         |> map { sharedData -> (allAccounts: Bool, includeMuted: Bool) in
             let settings = sharedData.entries[ApplicationSpecificSharedDataKeys.inAppNotificationSettings]?.get(InAppNotificationSettings.self) ?? InAppNotificationSettings.defaultSettings
