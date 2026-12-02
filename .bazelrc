@@ -27,3 +27,6 @@ build:macos --strategy=SwiftCompile=worker
 
 common:macos --features=swift.use_global_module_cache
 common:macos --features=oso_prefix_is_pwd
+
+# tg-build (custom/README.md) writes this file only during its build: ad hoc signing for AltStore.
+try-import %workspace%/build-input/custom/build.bazelrc
