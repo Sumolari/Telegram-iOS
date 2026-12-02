@@ -91,7 +91,11 @@ Not verified yet:
 - that incoming calls ring: they use VoIP pushes (topic `<bundle ID>.voip`). This command shows
   the topics of the certificate: `openssl x509 -inform der -in aps.cer -noout -text`.
 
-The certificate expires after one year. Make a new one before that date.
+The certificate expires after about one year. Set its date in `custom/local.env`
+(`TG_APNS_CERT_EXPIRES`, YYYY-MM-DD). This command shows it:
+`openssl x509 -inform der -in aps.cer -noout -enddate`. From 30 days before that date, `.envrc`
+shows a warning each time you enter the folder. Make a new certificate, upload it to Telegram,
+and set the new date.
 
 ## Known limits
 
