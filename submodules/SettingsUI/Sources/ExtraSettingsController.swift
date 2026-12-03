@@ -12,16 +12,19 @@ import AccountContext
 private final class ExtraSettingsControllerArguments {
     let updateShowStories: (Bool) -> Void
     let updateShowNews: (Bool) -> Void
+    let updateShowAds: (Bool) -> Void
 
-    init(updateShowStories: @escaping (Bool) -> Void, updateShowNews: @escaping (Bool) -> Void) {
+    init(updateShowStories: @escaping (Bool) -> Void, updateShowNews: @escaping (Bool) -> Void, updateShowAds: @escaping (Bool) -> Void) {
         self.updateShowStories = updateShowStories
         self.updateShowNews = updateShowNews
+        self.updateShowAds = updateShowAds
     }
 }
 
 private enum ExtraSettingsSection: Int32 {
     case stories
     case news
+    case ads
 }
 
 private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
@@ -29,6 +32,8 @@ private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
     case showStoriesFooter(String)
     case showNews(title: String, value: Bool)
     case showNewsFooter(String)
+    case showAds(title: String, value: Bool)
+    case showAdsFooter(String)
 
     var section: ItemListSectionId {
         switch self {
@@ -36,6 +41,8 @@ private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
             return ExtraSettingsSection.stories.rawValue
         case .showNews, .showNewsFooter:
             return ExtraSettingsSection.news.rawValue
+        case .showAds, .showAdsFooter:
+            return ExtraSettingsSection.ads.rawValue
         }
     }
 
@@ -49,6 +56,10 @@ private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
             return 2
         case .showNewsFooter:
             return 3
+        case .showAds:
+            return 4
+        case .showAdsFooter:
+            return 5
         }
     }
 
@@ -71,6 +82,12 @@ private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
             })
         case let .showNewsFooter(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+        case let .showAds(title, value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: title, value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateShowAds(value)
+            })
+        case let .showAdsFooter(text):
+            return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         }
     }
 }
@@ -91,6 +108,13 @@ public func extraSettingsController(context: AccountContext) -> ViewController {
                 settings.showNews = value
                 return settings
             }).start()
+        },
+        updateShowAds: { value in
+            let _ = updateExtraSettingsInteractively(accountManager: accountManager, { settings in
+                var settings = settings
+                settings.showAds = value
+                return settings
+            }).start()
         }
     )
 
@@ -104,7 +128,9 @@ public func extraSettingsController(context: AccountContext) -> ViewController {
             .showStories(title: strings.showStories, value: settings.showStories),
             .showStoriesFooter(strings.showStoriesFooter),
             .showNews(title: strings.showNews, value: settings.showNews),
-            .showNewsFooter(strings.showNewsFooter)
+            .showNewsFooter(strings.showNewsFooter),
+            .showAds(title: strings.showAds, value: settings.showAds),
+            .showAdsFooter(strings.showAdsFooter)
         ]
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(strings.title), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, animateChanges: false)

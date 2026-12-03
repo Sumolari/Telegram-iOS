@@ -6,24 +6,30 @@ import SwiftSignalKit
 public struct ExtraSettings: Codable, Equatable {
     public var showStories: Bool
     public var showNews: Bool
+    /// Off: the app asks for no ads (channels and bots, videos, chat search, News), so it shows none.
+    /// Telegram's API terms require sponsored messages in channels.
+    public var showAds: Bool
 
-    public static let defaultSettings = ExtraSettings(showStories: true, showNews: true)
+    public static let defaultSettings = ExtraSettings(showStories: true, showNews: true, showAds: true)
 
-    public init(showStories: Bool, showNews: Bool) {
+    public init(showStories: Bool, showNews: Bool, showAds: Bool) {
         self.showStories = showStories
         self.showNews = showNews
+        self.showAds = showAds
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: StringCodingKey.self)
         self.showStories = (try container.decodeIfPresent(Int32.self, forKey: "showStories") ?? 1) != 0
         self.showNews = (try container.decodeIfPresent(Int32.self, forKey: "showNews") ?? 1) != 0
+        self.showAds = (try container.decodeIfPresent(Int32.self, forKey: "showAds") ?? 1) != 0
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: StringCodingKey.self)
         try container.encode((self.showStories ? 1 : 0) as Int32, forKey: "showStories")
         try container.encode((self.showNews ? 1 : 0) as Int32, forKey: "showNews")
+        try container.encode((self.showAds ? 1 : 0) as Int32, forKey: "showAds")
     }
 }
 

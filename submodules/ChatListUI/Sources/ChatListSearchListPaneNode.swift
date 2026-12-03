@@ -2794,7 +2794,8 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                         |> then(
                             globalPeerSearchContext.searchRemotePeers(engine: context.engine, query: query)
                             |> mapToSignal { result in
-                                return context.engine.peers.searchAdPeers(query: query)
+                                let adPeers: Signal<[AdPeer], NoError> = CurrentExtraSettings.value.showAds ? context.engine.peers.searchAdPeers(query: query) : .single([])
+                                return adPeers
                                 |> map { adPeers in
                                     return (result.0, result.1, adPeers, false)
                                 }

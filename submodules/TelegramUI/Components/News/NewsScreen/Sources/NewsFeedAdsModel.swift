@@ -2,6 +2,7 @@ import Foundation
 import SwiftSignalKit
 import TelegramCore
 import NewsFeedSupport
+import TelegramUIPreferences
 
 /// One feed's sponsored posts on this screen (layer 236, the design of 2026-11-30), shared by For you's and Added's
 /// bindings: the feed's ads context's latest answer, the ads the user has seen (`markShown`), which keep their posts
@@ -48,11 +49,18 @@ final class NewsFeedAdsModel {
     }
 
     func releaseRequests() {
+        // Held requests never go out, so the context publishes no ads.
+        guard CurrentExtraSettings.value.showAds else {
+            return
+        }
         self.context.releaseRequests()
     }
 
     /// The feed refreshed (or reloaded): its ads are asked for again.
     func refresh() {
+        guard CurrentExtraSettings.value.showAds else {
+            return
+        }
         self.context.refresh()
     }
 
