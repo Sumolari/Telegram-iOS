@@ -295,8 +295,11 @@ private func handleInternetUrl(
                 }
                 
                 if shouldOpenInApp {
-                    let controller = BrowserScreen(context: context, subject: .webPage(url: parsedUrl.absoluteString))
-                    navigationController?.pushViewController(controller)
+                    if isTonSite {
+                        navigationController?.pushViewController(BrowserScreen(context: context, subject: .webPage(url: parsedUrl.absoluteString)))
+                    } else {
+                        openWebPageInApp(context: context, url: parsedUrl.absoluteString, navigationController: navigationController)
+                    }
                 } else {
                     let openInOptions = availableOpenInOptions(context: context, item: .url(url: originalUrl))
                     var defaultWebBrowser = localSettings.defaultWebBrowser

@@ -13,11 +13,13 @@ private final class ExtraSettingsControllerArguments {
     let updateShowStories: (Bool) -> Void
     let updateShowNews: (Bool) -> Void
     let updateShowAds: (Bool) -> Void
+    let updateOpenLinksInEmbeddedSafari: (Bool) -> Void
 
-    init(updateShowStories: @escaping (Bool) -> Void, updateShowNews: @escaping (Bool) -> Void, updateShowAds: @escaping (Bool) -> Void) {
+    init(updateShowStories: @escaping (Bool) -> Void, updateShowNews: @escaping (Bool) -> Void, updateShowAds: @escaping (Bool) -> Void, updateOpenLinksInEmbeddedSafari: @escaping (Bool) -> Void) {
         self.updateShowStories = updateShowStories
         self.updateShowNews = updateShowNews
         self.updateShowAds = updateShowAds
+        self.updateOpenLinksInEmbeddedSafari = updateOpenLinksInEmbeddedSafari
     }
 }
 
@@ -25,6 +27,7 @@ private enum ExtraSettingsSection: Int32 {
     case stories
     case news
     case ads
+    case browser
 }
 
 private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
@@ -34,6 +37,8 @@ private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
     case showNewsFooter(String)
     case showAds(title: String, value: Bool)
     case showAdsFooter(String)
+    case openLinksInEmbeddedSafari(title: String, value: Bool)
+    case openLinksInEmbeddedSafariFooter(String)
 
     var section: ItemListSectionId {
         switch self {
@@ -43,6 +48,8 @@ private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
             return ExtraSettingsSection.news.rawValue
         case .showAds, .showAdsFooter:
             return ExtraSettingsSection.ads.rawValue
+        case .openLinksInEmbeddedSafari, .openLinksInEmbeddedSafariFooter:
+            return ExtraSettingsSection.browser.rawValue
         }
     }
 
@@ -60,6 +67,10 @@ private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
             return 4
         case .showAdsFooter:
             return 5
+        case .openLinksInEmbeddedSafari:
+            return 6
+        case .openLinksInEmbeddedSafariFooter:
+            return 7
         }
     }
 
@@ -88,6 +99,12 @@ private enum ExtraSettingsControllerEntry: ItemListNodeEntry {
             })
         case let .showAdsFooter(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+        case let .openLinksInEmbeddedSafari(title, value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: title, value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateOpenLinksInEmbeddedSafari(value)
+            })
+        case let .openLinksInEmbeddedSafariFooter(text):
+            return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         }
     }
 }
@@ -115,6 +132,13 @@ public func extraSettingsController(context: AccountContext) -> ViewController {
                 settings.showAds = value
                 return settings
             }).start()
+        },
+        updateOpenLinksInEmbeddedSafari: { value in
+            let _ = updateExtraSettingsInteractively(accountManager: accountManager, { settings in
+                var settings = settings
+                settings.openLinksInEmbeddedSafari = value
+                return settings
+            }).start()
         }
     )
 
@@ -130,7 +154,9 @@ public func extraSettingsController(context: AccountContext) -> ViewController {
             .showNews(title: strings.showNews, value: settings.showNews),
             .showNewsFooter(strings.showNewsFooter),
             .showAds(title: strings.showAds, value: settings.showAds),
-            .showAdsFooter(strings.showAdsFooter)
+            .showAdsFooter(strings.showAdsFooter),
+            .openLinksInEmbeddedSafari(title: strings.openLinksInEmbeddedSafari, value: settings.openLinksInEmbeddedSafari),
+            .openLinksInEmbeddedSafariFooter(strings.openLinksInEmbeddedSafariFooter)
         ]
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(strings.title), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, animateChanges: false)

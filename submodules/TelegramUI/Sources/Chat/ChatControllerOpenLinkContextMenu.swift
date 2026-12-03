@@ -133,8 +133,7 @@ extension ChatControllerImpl {
                 case .inApp:
                     if case let .externalUrl(resolvedUrl) = result, let navigationController = self.effectiveNavigationController {
                         self.chatDisplayNode.dismissInput()
-                        let controller = BrowserScreen(context: self.context, subject: .webPage(url: resolvedUrl))
-                        navigationController.pushViewController(controller)
+                        let browserController = openWebPageInApp(context: self.context, url: resolvedUrl, navigationController: navigationController)
                         
                         if exceptionAdded {
                             Queue.mainQueue().after(0.5) {
@@ -147,7 +146,11 @@ extension ChatControllerImpl {
                                         return false
                                     }
                                 )
-                                controller.present(tooltipScreen, in: .current)
+                                if let browserController {
+                                    browserController.present(tooltipScreen, in: .current)
+                                } else {
+                                    self.present(tooltipScreen, in: .current)
+                                }
                             }
                         }
                     } else {

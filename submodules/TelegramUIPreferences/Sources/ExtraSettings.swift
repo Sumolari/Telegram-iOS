@@ -9,13 +9,17 @@ public struct ExtraSettings: Codable, Equatable {
     /// Off: the app asks for no ads (channels and bots, videos, chat search, News), so it shows none.
     /// Telegram's API terms require sponsored messages in channels.
     public var showAds: Bool
+    /// On: web links open in Safari View Controller, which applies the content blockers installed for Safari.
+    /// The Instant View button and TON sites still use the Telegram browser.
+    public var openLinksInEmbeddedSafari: Bool
 
-    public static let defaultSettings = ExtraSettings(showStories: true, showNews: true, showAds: true)
+    public static let defaultSettings = ExtraSettings(showStories: true, showNews: true, showAds: true, openLinksInEmbeddedSafari: false)
 
-    public init(showStories: Bool, showNews: Bool, showAds: Bool) {
+    public init(showStories: Bool, showNews: Bool, showAds: Bool, openLinksInEmbeddedSafari: Bool) {
         self.showStories = showStories
         self.showNews = showNews
         self.showAds = showAds
+        self.openLinksInEmbeddedSafari = openLinksInEmbeddedSafari
     }
 
     public init(from decoder: Decoder) throws {
@@ -23,6 +27,7 @@ public struct ExtraSettings: Codable, Equatable {
         self.showStories = (try container.decodeIfPresent(Int32.self, forKey: "showStories") ?? 1) != 0
         self.showNews = (try container.decodeIfPresent(Int32.self, forKey: "showNews") ?? 1) != 0
         self.showAds = (try container.decodeIfPresent(Int32.self, forKey: "showAds") ?? 1) != 0
+        self.openLinksInEmbeddedSafari = (try container.decodeIfPresent(Int32.self, forKey: "openLinksInEmbeddedSafari") ?? 0) != 0
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -30,6 +35,7 @@ public struct ExtraSettings: Codable, Equatable {
         try container.encode((self.showStories ? 1 : 0) as Int32, forKey: "showStories")
         try container.encode((self.showNews ? 1 : 0) as Int32, forKey: "showNews")
         try container.encode((self.showAds ? 1 : 0) as Int32, forKey: "showAds")
+        try container.encode((self.openLinksInEmbeddedSafari ? 1 : 0) as Int32, forKey: "openLinksInEmbeddedSafari")
     }
 }
 
