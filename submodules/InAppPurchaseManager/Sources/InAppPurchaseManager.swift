@@ -252,6 +252,8 @@ public final class InAppPurchaseManager: NSObject {
     private var productRequest: SKProductsRequest?
     private var productRequestTimeoutTimer: SwiftSignalKit.Timer?
     private var productRequestRetryTimer: SwiftSignalKit.Timer?
+    /// Doubles after each retry, up to an hour, and goes back to its start when products arrive.
+    private var productRequestRetryDelay: Double = 10.0
     
     private let stateQueue = Queue()
     private var paymentContexts: [String: PaymentTransactionContext] = [:]
@@ -312,8 +314,10 @@ public final class InAppPurchaseManager: NSObject {
         guard self.products.isEmpty, self.productRequest == nil, self.productRequestRetryTimer == nil else {
             return
         }
-        Logger.shared.log("InAppPurchaseManager", "Retrying product request in 10 seconds")
-        let retryTimer = SwiftSignalKit.Timer(timeout: 10.0, repeat: false, completion: { [weak self] in
+        let delay = self.productRequestRetryDelay
+        self.productRequestRetryDelay = min(delay * 2.0, 3600.0)
+        Logger.shared.log("InAppPurchaseManager", "Retrying product request in \(Int(delay)) seconds")
+        let retryTimer = SwiftSignalKit.Timer(timeout: delay, repeat: false, completion: { [weak self] in
             guard let self else {
                 return
             }
@@ -596,11 +600,18 @@ extension InAppPurchaseManager: SKProductsRequestDelegate {
 
             Logger.shared.log("InAppPurchaseManager", "Received products \(products.map({ $0.skProduct.productIdentifier }).joined(separator: ", "))")
             guard !products.isEmpty else {
+                // The App Store knows none of the products (an app with another bundle ID): asking again gets the
+                // same answer. A screen that needs the products asks again (`availableProducts`).
+                if Set(response.invalidProductIdentifiers) == Set(productIdentifiers) {
+                    Logger.shared.log("InAppPurchaseManager", "The App Store knows none of the products, not retrying")
+                    return
+                }
                 self.scheduleProductRequestRetry()
                 return
             }
             self.productRequestRetryTimer?.invalidate()
             self.productRequestRetryTimer = nil
+            self.productRequestRetryDelay = 10.0
             self.products = products
             self.productsPromise.set(.single(products))
         }
