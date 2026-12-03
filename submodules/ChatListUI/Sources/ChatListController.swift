@@ -400,7 +400,10 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             hideNetworkActivityStatus: self.hideNetworkActivityStatus,
             containerNode: self.chatListDisplayNode.mainContainerNode,
             isReorderingTabs: self.isReorderingTabsValue.get(),
-            storyPostingAvailable: self.storyPostingAvailabilityValue.get() |> map { availability -> Bool in
+            storyPostingAvailable: combineLatest(self.storyPostingAvailabilityValue.get(), CurrentExtraSettings.signal) |> map { availability, extraSettings -> Bool in
+                guard extraSettings.showStories else {
+                    return false
+                }
                 switch availability {
                 case .enabled, .premium:
                     return true
@@ -2058,7 +2061,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             if self.previewing {
                 self.storiesReady.set(.single(true))
             } else {
-                self.storySubscriptionsDisposable = (self.context.engine.messages.storySubscriptions(isHidden: self.location == .chatList(groupId: .archive))
+                self.storySubscriptionsDisposable = (extraSettingsFilteredStorySubscriptions(self.context.engine.messages.storySubscriptions(isHidden: self.location == .chatList(groupId: .archive)))
                 |> deliverOnMainQueue).startStrict(next: { [weak self] rawStorySubscriptions in
                     guard let self else {
                         return
@@ -2118,7 +2121,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 })
                 
                 if case .chatList(.root) = self.location {
-                    self.storyArchiveSubscriptionsDisposable = (self.context.engine.messages.storySubscriptions(isHidden: true)
+                    self.storyArchiveSubscriptionsDisposable = (extraSettingsFilteredStorySubscriptions(self.context.engine.messages.storySubscriptions(isHidden: true))
                     |> deliverOnMainQueue).startStrict(next: { [weak self] rawStoryArchiveSubscriptions in
                         guard let self else {
                             return
@@ -2875,6 +2878,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     
     private weak var storyCameraTooltip: TooltipScreen?
     fileprivate func openStoryCamera(fromList: Bool, gesturePullOffset: CGFloat? = nil, sourceView: UIView? = nil) {
+        guard CurrentExtraSettings.value.showStories else {
+            return
+        }
         guard !self.context.isFrozen else {
             let controller = self.context.sharedContext.makeAccountFreezeInfoScreen(context: self.context)
             self.push(controller)
@@ -6660,7 +6666,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     }
     
     var isStoryPostingAvailable: Bool {
-        guard !self.context.isFrozen else {
+        guard !self.context.isFrozen, CurrentExtraSettings.value.showStories else {
             return false
         }
         switch self.storyPostingAvailability {

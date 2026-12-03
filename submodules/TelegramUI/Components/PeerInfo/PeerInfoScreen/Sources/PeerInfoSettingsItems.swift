@@ -15,6 +15,8 @@ import PeerNameColorItem
 import WalletContext
 import NewsFeedSupport
 import PeerInfoData
+import SettingsUI
+import TelegramUIPreferences
 
 enum SettingsSection: Int, CaseIterable {
     case edit
@@ -29,6 +31,7 @@ enum SettingsSection: Int, CaseIterable {
     case payment
     case extra
     case support
+    case customExtra
 }
 
 func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isExpanded: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
@@ -236,7 +239,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     if case let .user(user) = data.peer {
         isAccountPremium = user.isPremium
     }
-    if isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: isAccountPremium) {
+    if isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: isAccountPremium) && CurrentExtraSettings.value.showNews {
         let contactsWarning = data.globalSettings?.contactsWarning ?? false
         items[.shortcuts]!.append(PeerInfoScreenDisclosureItem(id: 21, label: contactsWarning ? .badge("!", presentationData.theme.list.itemDestructiveColor) : .none, text: presentationData.strings.Contacts_Title, icon: PresentationResourcesSettings.contacts, action: {
             interaction.openSettings(.contacts)
@@ -364,6 +367,10 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     }))
     items[.support]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_Tips, icon: PresentationResourcesSettings.tips, action: {
         interaction.openSettings(.tips)
+    }))
+    
+    items[.customExtra]!.append(PeerInfoScreenDisclosureItem(id: 0, text: presentationData.strings.extraSettings.title, icon: PresentationResourcesSettings.settings, action: {
+        interaction.openSettings(.extraSettings)
     }))
     
     var result: [(AnyHashable, [PeerInfoScreenItem])] = []

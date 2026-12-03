@@ -1398,9 +1398,11 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 return true
             })
             |> mapToSignal { context -> Signal<(AccountContext, CallListSettings)?, NoError> in
-                return callListSettings.get()
+                return combineLatest(callListSettings.get(), extraSettings(accountManager: sharedApplicationContext.sharedContext.accountManager))
                 |> take(1)
-                |> map { callListSettings -> (AccountContext, CallListSettings)? in
+                |> map { callListSettings, extraSettings -> (AccountContext, CallListSettings)? in
+                    // Before the first screen: the tab bar, the chat list and the avatars read it.
+                    CurrentExtraSettings.update(extraSettings)
                     if let context = context {
                         return (context, callListSettings)
                     } else {

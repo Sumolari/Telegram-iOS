@@ -5,6 +5,7 @@ import Display
 import TelegramCore
 import Postbox
 import SwiftSignalKit
+import TelegramUIPreferences
 import TelegramPresentationData
 import AnimationUI
 import AppBundle
@@ -1373,6 +1374,8 @@ public final class AvatarNode: ASDisplayNode {
     }
     
     public func setStoryStats(storyStats: StoryStats?, presentationParams: StoryPresentationParams, transition: ComponentTransition) {
+        // Settings ▸ Extra settings ▸ Show stories: no story ring on any avatar.
+        let storyStats = CurrentExtraSettings.value.showStories ? storyStats : nil
         if self.storyStats != storyStats || self.storyPresentationParams != presentationParams {
             self.storyStats = storyStats
             self.storyPresentationParams = presentationParams

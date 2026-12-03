@@ -85,6 +85,8 @@ private enum ApplicationSpecificSharedDataKeyValues: Int32 {
     case newsFeedSettings = 23
     case companionSettings = 24
     case speechRecognitionSettings = 25
+    /// This fork's settings. A high number, so that a key that upstream adds later cannot take it.
+    case extraSettings = 1000
 }
 
 public struct ApplicationSpecificSharedDataKeys {
@@ -114,6 +116,7 @@ public struct ApplicationSpecificSharedDataKeys {
     public static let newsFeedSettings: EngineDataBuffer = applicationSpecificSharedDataKey(ApplicationSpecificSharedDataKeyValues.newsFeedSettings.rawValue)
     public static let companionSettings: EngineDataBuffer = applicationSpecificSharedDataKey(ApplicationSpecificSharedDataKeyValues.companionSettings.rawValue)
     public static let speechRecognitionSettings: EngineDataBuffer = applicationSpecificSharedDataKey(ApplicationSpecificSharedDataKeyValues.speechRecognitionSettings.rawValue)
+    public static let extraSettings: EngineDataBuffer = applicationSpecificSharedDataKey(ApplicationSpecificSharedDataKeyValues.extraSettings.rawValue)
 }
 
 private enum ApplicationSpecificItemCacheCollectionIdValues: Int8 {

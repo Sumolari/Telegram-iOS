@@ -537,7 +537,12 @@ public final class PeerInfoScreenData {
         self.threadNotificationSettings = threadNotificationSettings
         self.globalNotificationSettings = globalNotificationSettings
         self._isContact = isContact
-        self.availablePanes = availablePanes
+        // Settings ▸ Extra settings ▸ Show stories: no Stories pane.
+        if CurrentExtraSettings.value.showStories {
+            self.availablePanes = availablePanes
+        } else {
+            self.availablePanes = availablePanes.filter { $0 != .stories && $0 != .storyArchive }
+        }
         self.groupsInCommon = groupsInCommon
         self.linkedDiscussionPeer = linkedDiscussionPeer
         self.linkedMonoforumPeer = linkedMonoforumPeer

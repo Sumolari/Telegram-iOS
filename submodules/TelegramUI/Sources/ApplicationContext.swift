@@ -171,7 +171,7 @@ final class AuthorizedApplicationContext {
         self.showCallsTab = showCallsTab
         // `context.isPremium` is the stored account peer's from the context's creation (`AccountInitialData.premium`), so
         // under `news_feed = premium` a Premium account's tab bar is built with News, not given it once the peer is read.
-        self.showNewsTab = isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium)
+        self.showNewsTab = isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium) && CurrentExtraSettings.value.showNews
         // Before the root controller: its chat list comes from the factory, which follows this decision.
         let _ = context.sharedContextImpl.latchChatListV2(appConfiguration: context.currentAppConfiguration.with { $0 }, accountId: context.account.id)
         // Before the root controller too: its Settings tab follows this decision.
@@ -834,9 +834,10 @@ final class AuthorizedApplicationContext {
             return peer?.isPremium ?? false
         }
         |> distinctUntilChanged
-        self.showNewsTabDisposable = (combineLatest(context.appConfiguration, isPremiumSignal)
-        |> map { appConfiguration, isPremium -> Bool in
-            return isNewsFeedEnabled(appConfiguration: appConfiguration, isPremium: isPremium)
+        // Settings ▸ Extra settings ▸ Show news can turn the tab off too.
+        self.showNewsTabDisposable = (combineLatest(context.appConfiguration, isPremiumSignal, CurrentExtraSettings.signal)
+        |> map { appConfiguration, isPremium, extraSettings -> Bool in
+            return isNewsFeedEnabled(appConfiguration: appConfiguration, isPremium: isPremium) && extraSettings.showNews
         }
         |> distinctUntilChanged
         |> deliverOnMainQueue).start(next: { [weak self] value in

@@ -4,6 +4,7 @@ import Display
 import AsyncDisplayKit
 import TelegramCore
 import SwiftSignalKit
+import TelegramUIPreferences
 import TelegramPresentationData
 import AccountContext
 import ProfileScreen
@@ -424,7 +425,8 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
     
     @discardableResult
     public func openStoryCamera(mode: StoryCameraMode, customTarget: Stories.PendingTarget?, resumeLiveStream: Bool, transitionIn: StoryCameraTransitionIn?, transitionedIn: @escaping () -> Void, transitionOut: @escaping (Stories.PendingTarget?, Bool) -> StoryCameraTransitionOut?) -> StoryCameraTransitionInCoordinator? {
-        guard let controller = self.viewControllers.last as? ViewController else {
+        // Every story composer opens here: Settings ▸ Extra settings ▸ Show stories turns it off.
+        guard CurrentExtraSettings.value.showStories, let controller = self.viewControllers.last as? ViewController else {
             return nil
         }
         controller.view.endEditing(true)

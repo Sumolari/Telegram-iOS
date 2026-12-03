@@ -356,6 +356,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     
     public let currentChatSettings: Atomic<ChatSettings>
     private var chatSettingsDisposable: Disposable?
+    private var extraSettingsDisposable: Disposable?
     
     public let currentStickerSettings: Atomic<StickerSettings>
     private var stickerSettingsDisposable: Disposable?
@@ -613,6 +614,11 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     let _ = strongSelf.currentChatSettings.swap(settings)
                 }
             }
+        })
+        
+        self.extraSettingsDisposable = (extraSettings(accountManager: self.accountManager)
+        |> deliverOnMainQueue).start(next: { settings in
+            CurrentExtraSettings.update(settings)
         })
         
         let immediateExperimentalUISettingsValue = self.immediateExperimentalUISettingsValue
@@ -1305,6 +1311,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         self.mediaInputSettingsDisposable?.dispose()
         self.mediaDisplaySettingsDisposable?.dispose()
         self.chatSettingsDisposable?.dispose()
+        self.extraSettingsDisposable?.dispose()
         self.stickerSettingsDisposable?.dispose()
         self.callDisposable?.dispose()
         self.groupCallDisposable?.dispose()
