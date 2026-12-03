@@ -87,3 +87,35 @@ latest_ipa() {
   [ -n "$ipa" ] || fail "no IPA in $OUT; run tg-build first"
   printf '%s' "$ipa"
 }
+
+# The entitlements that the main app of this build must have, each with the App ID
+# capability that keeps it when AltStore signs the app again ("<entitlement>|<capability>").
+# AltStore removes an entitlement whose capability is not on the App ID. Nothing on
+# this Mac can see the App ID, so turn on each capability by hand: custom/README.md,
+# "App ID capabilities".
+readonly REQUIRED_ENTITLEMENTS=(
+  "aps-environment|Push Notifications"
+  "com.apple.security.application-groups|App Groups"
+  "com.apple.developer.usernotifications.communication|Communication Notifications"
+)
+
+# check_app_entitlements <app bundle or its executable>
+# Fails when the signature of the app does not have all REQUIRED_ENTITLEMENTS.
+check_app_entitlements() {
+  local plist missing="" pair key
+  plist="$(mktemp)"
+  /usr/bin/codesign -d --entitlements - --xml "$1" >"$plist" 2>/dev/null ||
+    { rm -f "$plist"; fail "cannot read the entitlements of $1"; }
+  for pair in "${REQUIRED_ENTITLEMENTS[@]}"; do
+    key="${pair%%|*}"
+    "$PLISTBUDDY" -c "Print :$key" "$plist" >/dev/null 2>&1 || missing="$missing $key"
+  done
+  rm -f "$plist"
+  [ -z "$missing" ] || fail "the app does not have these entitlements:$missing (see Telegram/BUILD)"
+}
+
+# Prints the App ID capabilities that REQUIRED_ENTITLEMENTS need, one per line.
+required_capabilities() {
+  local pair
+  for pair in "${REQUIRED_ENTITLEMENTS[@]}"; do printf '%s\n' "${pair#*|}"; done
+}

@@ -16,7 +16,8 @@ Builds the Telegram IPA for AltStore with Make.py (bazel):
 
 Options:
   --build-number <n>    CFBundleVersion. AltStore sees a higher number as an update.
-                        Default: commit count + build_number_offset (as upstream CI).
+                        Default: commit count + build_number_offset (as upstream CI),
+                        but at least one more than the newest IPA in $OUT.
   --configuration <c>   Make.py configuration. Default: $CONFIGURATION.
   --override-xcode      Build with the selected Xcode even if versions.json names another.
   --continue-on-error   Show all compile errors in one pass (bazel --keep_going).
@@ -51,8 +52,18 @@ if [ "$actual_xcode" != "$required_xcode" ] && [ "$OVERRIDE_XCODE" = 0 ]; then
   fail "Xcode $actual_xcode is selected, versions.json needs $required_xcode (or use --override-xcode)"
 fi
 
+# The highest build number of the IPAs in $OUT (Telegram-<version>-<build>.ipa), or 0.
+newest_built_number() {
+  find "$OUT" -maxdepth 1 -name 'Telegram-*-*.ipa' -type f 2>/dev/null |
+    sed -E 's/.*-([0-9]+)\.ipa$/\1/' | sort -n | tail -n 1 | grep . || echo 0
+}
+
+# A build of uncommitted changes has the commit count of the last commit, so the
+# number is also at least one more than the newest IPA: AltStore then sees an update.
 if [ -z "$BUILD_NUMBER" ]; then
-  BUILD_NUMBER=$(($(git rev-list --count HEAD) + $(cat build_number_offset)))
+  from_git=$(($(git rev-list --count HEAD) + $(cat build_number_offset)))
+  after_newest=$(($(newest_built_number) + 1))
+  BUILD_NUMBER=$((from_git > after_newest ? from_git : after_newest))
 fi
 [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]] || fail "the build number must be a number: $BUILD_NUMBER"
 
@@ -167,6 +178,9 @@ IPA="$ARTIFACTS/Telegram.ipa"
 CHECK="$STAGE/check"
 unzip -q "$IPA" 'Payload/*.app/Info.plist' -d "$CHECK"
 INFO="$(find "$CHECK/Payload" -maxdepth 2 -name Info.plist -print -quit)"
+executable="$(dirname "$INFO" | sed "s|^$CHECK/||")/$(plist_get "$INFO" CFBundleExecutable)"
+unzip -q "$IPA" "$executable" -d "$CHECK"
+check_app_entitlements "$CHECK/$executable"
 built_bundle_id="$(plist_get "$INFO" CFBundleIdentifier)"
 version="$(plist_get "$INFO" CFBundleShortVersionString)"
 build="$(plist_get "$INFO" CFBundleVersion)"
@@ -175,4 +189,5 @@ NAME="Telegram-$version-$build.ipa"
 cp "$IPA" "$OUT/$NAME"
 rm -rf "$CHECK"
 log "IPA: $OUT/$NAME"
+log "The App ID $BUNDLE_ID.$TEAM_ID needs these capabilities: $(required_capabilities | paste -sd , - | sed 's/,/, /g')"
 log "Next: tg-publish"

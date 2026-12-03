@@ -79,6 +79,7 @@ esac
 
 if [ -n "$BUNDLE_ID" ]; then ok "bundle ID $BUNDLE_ID"; else bad "set TG_BUNDLE_ID in custom/local.env"; fi
 
+team=""
 if team="$(resolve_team_id 2>/dev/null && echo "$TEAM_ID")"; then
   ok "Team ID $team"
 else
@@ -105,6 +106,26 @@ if [ -n "${TG_ALTSTORE_PUBLISH_URL:-}" ] && [ -n "${TG_ALTSTORE_SOURCE_URL:-}" ]
 else
   bad "set TG_ALTSTORE_PUBLISH_URL and TG_ALTSTORE_SOURCE_URL in custom/local.env"
 fi
+
+# The newest IPA must have the entitlements. The App ID is on Apple's servers, so
+# only a note can name its capabilities.
+if ipa="$(latest_ipa 2>/dev/null)"; then
+  check_dir="$(mktemp -d)"
+  executable="$(unzip -Z1 "$ipa" 'Payload/*.app/Info.plist' 2>/dev/null | head -n 1)"
+  if [ -n "$executable" ] && unzip -q "$ipa" "$executable" -d "$check_dir" 2>/dev/null; then
+    executable="$(dirname "$executable")/$(plist_get "$check_dir/$executable" CFBundleExecutable)"
+    unzip -q "$ipa" "$executable" -d "$check_dir" 2>/dev/null || true
+  fi
+  if (check_app_entitlements "$check_dir/$executable") 2>/dev/null; then
+    ok "$(basename "$ipa") has the entitlements of the App ID capabilities"
+  else
+    bad "$(basename "$ipa") does not have all the entitlements: build again with tg-build"
+  fi
+  rm -rf "$check_dir"
+else
+  note "no IPA yet: tg-build does a check of its entitlements"
+fi
+note "the App ID ${BUNDLE_ID:-<bundle ID>}.${team:-<Team ID>} must have: $(required_capabilities | paste -sd , - | sed 's/,/, /g') (custom/README.md, \"App ID capabilities\")"
 
 if [ "$PROBLEMS" = 0 ]; then
   echo "Ready: run tg-build, then tg-publish (or tg-release for both)."

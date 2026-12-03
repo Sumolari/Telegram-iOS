@@ -561,11 +561,11 @@ app_groups_fragment = """
     telegram_bundle_id=telegram_bundle_id
 )
 
-official_communication_notifications_fragment = """
+# Without it, iOS shows notifications with the app icon, not with the sender's avatar.
+communication_notifications_fragment = """
 <key>com.apple.developer.usernotifications.communication</key>
 <true/>
 """
-communication_notifications_fragment = official_communication_notifications_fragment if telegram_bundle_id in official_bundle_ids else ""
 
 official_notification_filtering_fragment = """
 <key>com.apple.developer.usernotifications.filtering</key>

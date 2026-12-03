@@ -54,6 +54,7 @@ unzip -q "$IPA" -d "$WORK/unpacked"
 APP="$(find "$WORK/unpacked/Payload" -mindepth 1 -maxdepth 1 -name '*.app' -type d -print -quit)"
 [ -n "$APP" ] || fail "no Payload/*.app in $IPA"
 
+check_app_entitlements "$APP"
 BUNDLE_ID="$(plist_get "$APP/Info.plist" CFBundleIdentifier)"
 VERSION="$(plist_get "$APP/Info.plist" CFBundleShortVersionString)"
 BUILD="$(plist_get "$APP/Info.plist" CFBundleVersion)"
@@ -163,4 +164,5 @@ done < <(publish_request GET "apps/$BUNDLE_ID/" | jq -r --argjson keep "$KEEP" '
 
 rm -f "$WORK/$BASE.ipa"
 log "Published $VERSION ($BUILD): ${SOURCE_URL%/}/source.json"
+log "Before you install it, make sure that the App ID has: $(required_capabilities | paste -sd , - | sed 's/,/, /g') (custom/README.md, \"App ID capabilities\")"
 log "In AltStore: Sources > + > ${SOURCE_URL%/}/source.json (only once)"
