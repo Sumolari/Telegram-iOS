@@ -165,6 +165,9 @@ Off, and they do not help this build:
 
 ## Known limits
 
+- **A bazel root with non-ASCII characters** (`TG_BAZEL_USER_ROOT`, for example on the volume
+  `Almacén`). Bazel cannot start its persistent Swift worker there. `tg-build` finds this and
+  builds Swift without that worker.
 - **Siri and iCloud are off.** See "Entitlements".
 - **The bundle ID is the identity of the app.** If you change `TG_BUNDLE_ID`, iOS sees a
   different app, and the data of the old one does not move.

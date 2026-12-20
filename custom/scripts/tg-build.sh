@@ -149,6 +149,13 @@ make_profiles
 # The identity "-" signs ad hoc, so the build needs no certificate in the keychain.
 printf 'build --@build_bazel_rules_apple//apple/build_settings:signing_certificate_name=-\n' >"$BAZELRC"
 
+# Bazel cannot start a persistent worker from a path with non-ASCII characters, and
+# .bazelrc uses one for Swift. Without the worker, the same compiler runs per module.
+if [[ "${BAZEL_USER_ROOT:-$HOME}" == *[![:ascii:]]* ]]; then
+  log "The bazel root has non-ASCII characters: building Swift without the persistent worker"
+  printf 'build:macos --strategy=SwiftCompile=standalone\n' >>"$BAZELRC"
+fi
+
 require_parent_dir "$BAZEL_CACHE" TG_BAZEL_CACHE
 make_args=(--cacheDir "$BAZEL_CACHE")
 if [ -n "$BAZEL_USER_ROOT" ]; then
@@ -170,7 +177,9 @@ log "Running Make.py (the first build takes a long time)"
 # Make.py and bazel get the macOS tools only: the nix shell puts GNU tools first in
 # PATH, and the build scripts expect the macOS ones. Only Make.py itself runs on
 # the nix python3.
-env PATH=/usr/bin:/bin:/usr/sbin:/sbin "$(command -v python3)" -u build-system/Make/Make.py "${make_args[@]}"
+# DEVELOPER_DIR is in the key of bazel's saved Xcode data, so an Xcode update refreshes it.
+env PATH=/usr/bin:/bin:/usr/sbin:/sbin DEVELOPER_DIR="$(env -u DEVELOPER_DIR /usr/bin/xcode-select -p)" \
+  "$(command -v python3)" -u build-system/Make/Make.py "${make_args[@]}"
 
 # --- 4. Result ----------------------------------------------------------------
 IPA="$ARTIFACTS/Telegram.ipa"
