@@ -221,6 +221,58 @@ public func videoMediaResourceEditorValues(adjustments: VideoMediaResourceAdjust
     return (nil, nil)
 }
 
+private let photoLibraryVideoStallTimeout: Double = 120.0
+private let photoLibraryVideoHashTimeout: Double = 10.0
+private let photoLibraryVideoDownloadProgressShare: Float = 0.5
+
+/// Photos can keep a video request open forever without a result or an error. This calls `stalled` when the
+/// progress does not change for `timeout` seconds. It counts ticks, so the time that the app is suspended does not count.
+private final class PhotoLibraryVideoRequestWatchdog {
+    private static let tickInterval: Double = 1.0
+    
+    private let queue = Queue()
+    private var timer: SwiftSignalKit.Timer?
+    private var progress: Double = 0.0
+    private var idleTime: Double = 0.0
+    
+    init(timeout: Double, stalled: @escaping () -> Void) {
+        self.queue.async { [self] in
+            let timer = SwiftSignalKit.Timer(timeout: PhotoLibraryVideoRequestWatchdog.tickInterval, repeat: true, completion: { [weak self] in
+                guard let self else {
+                    return
+                }
+                self.idleTime += PhotoLibraryVideoRequestWatchdog.tickInterval
+                if self.idleTime >= timeout {
+                    self.stop()
+                    stalled()
+                }
+            }, queue: self.queue)
+            self.timer = timer
+            timer.start()
+        }
+    }
+    
+    func update(progress: Double) {
+        self.queue.async {
+            if self.progress != progress {
+                self.progress = progress
+                self.idleTime = 0.0
+            }
+        }
+    }
+    
+    func invalidate() {
+        self.queue.async {
+            self.stop()
+        }
+    }
+    
+    private func stop() {
+        self.timer?.invalidate()
+        self.timer = nil
+    }
+}
+
 private let streamingChatVideoUploadMinimumSize: Int64 = 10 * 1024 * 1024
 private let streamingVideoUploadChunkSize: Int64 = 512 * 1024
 
@@ -273,6 +325,7 @@ public func fetchVideoLibraryMediaResource(postbox: Postbox, resource: VideoLibr
         let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: [resource.localIdentifier], options: nil)
         var requestId: PHImageRequestID?
         let disposable = MetaDisposable()
+        var watchdog: PhotoLibraryVideoRequestWatchdog?
         if fetchResult.count != 0 {
             let asset = fetchResult.object(at: 0)
             
@@ -358,13 +411,34 @@ public func fetchVideoLibraryMediaResource(postbox: Postbox, resource: VideoLibr
                 options.isNetworkAccessAllowed = true
                 options.deliveryMode = .highQualityFormat
 //                let dimensions = PixelDimensions(width: Int32(asset.pixelWidth), height: Int32(asset.pixelHeight))
-                requestId = PHImageManager.default().requestAVAsset(forVideo: asset, options: options, resultHandler: { avAsset, _, _ in
+                let didDownload = Atomic<Bool>(value: false)
+                let requestWatchdog = PhotoLibraryVideoRequestWatchdog(timeout: photoLibraryVideoStallTimeout, stalled: {
                     if alreadyReceivedAsset.swap(true) {
                         return
                     }
-                    guard let avAsset else {
+                    Logger.shared.log("FetchVideoResource", "Photos request stalled for \(resource.localIdentifier)")
+                    subscriber.putError(.generic)
+                })
+                watchdog = requestWatchdog
+                options.progressHandler = { progress, error, _, _ in
+                    if let error {
+                        Logger.shared.log("FetchVideoResource", "Photos download error for \(resource.localIdentifier): \(error)")
+                    }
+                    let _ = didDownload.swap(true)
+                    requestWatchdog.update(progress: progress)
+                    subscriber.putNext(.progressUpdated(Float(progress) * photoLibraryVideoDownloadProgressShare))
+                }
+                requestId = PHImageManager.default().requestAVAsset(forVideo: asset, options: options, resultHandler: { avAsset, _, info in
+                    if alreadyReceivedAsset.swap(true) {
                         return
                     }
+                    requestWatchdog.invalidate()
+                    guard let avAsset else {
+                        Logger.shared.log("FetchVideoResource", "Photos returned no video for \(resource.localIdentifier): \(String(describing: info?[PHImageErrorKey]))")
+                        subscriber.putError(.generic)
+                        return
+                    }
+                    let conversionProgressOffset: Float = didDownload.with { $0 } ? photoLibraryVideoDownloadProgressShare : 0.0
                     
                     var isStory = false
                     var adjustments: TGVideoEditAdjustments?
@@ -443,7 +517,7 @@ public func fetchVideoLibraryMediaResource(postbox: Postbox, resource: VideoLibr
                                 Logger.shared.log("FetchVideoResource", "Video export failed for \(resource.localIdentifier): \(error)")
                                 subscriber.putError(.generic)
                             case let .progress(progress):
-                                subscriber.putNext(.progressUpdated(progress))
+                                subscriber.putNext(.progressUpdated(conversionProgressOffset + progress * (1.0 - conversionProgressOffset)))
                             default:
                                 break
                             }
@@ -522,9 +596,13 @@ public func fetchVideoLibraryMediaResource(postbox: Postbox, resource: VideoLibr
                     }
                 })
             }
+        } else {
+            Logger.shared.log("FetchVideoResource", "Photos has no asset \(resource.localIdentifier)")
+            subscriber.putError(.generic)
         }
         
         return ActionDisposable {
+            watchdog?.invalidate()
             if let requestId = requestId {
                 PHImageManager.default().cancelImageRequest(requestId)
             }
@@ -783,21 +861,31 @@ public func fetchVideoLibraryMediaResourceHash(resource: VideoLibraryMediaResour
         let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: [resource.localIdentifier], options: nil)
         var requestId: PHImageRequestID?
         let disposable = MetaDisposable()
+        var watchdog: PhotoLibraryVideoRequestWatchdog?
         if fetchResult.count != 0 {
             let asset = fetchResult.object(at: 0)
             let option = PHVideoRequestOptions()
-            option.isNetworkAccessAllowed = true
+            option.isNetworkAccessAllowed = false
             option.deliveryMode = .highQualityFormat
             
             let alreadyReceivedAsset = Atomic<Bool>(value: false)
-            requestId = PHImageManager.default().requestAVAsset(forVideo: asset, options: option, resultHandler: { avAsset, _, info in
+            let requestWatchdog = PhotoLibraryVideoRequestWatchdog(timeout: photoLibraryVideoHashTimeout, stalled: {
+                if alreadyReceivedAsset.swap(true) {
+                    return
+                }
+                subscriber.putNext(nil)
+                subscriber.putCompletion()
+            })
+            watchdog = requestWatchdog
+            requestId = PHImageManager.default().requestAVAsset(forVideo: asset, options: option, resultHandler: { avAsset, _, _ in
+                if alreadyReceivedAsset.swap(true) {
+                    return
+                }
+                requestWatchdog.invalidate()
+                
                 if avAsset == nil {
                     subscriber.putNext(nil)
                     subscriber.putCompletion()
-                    return
-                }
-                
-                if alreadyReceivedAsset.swap(true) {
                     return
                 }
                 
@@ -835,14 +923,20 @@ public func fetchVideoLibraryMediaResourceHash(resource: VideoLibraryMediaResour
                     }
                     subscriber.putCompletion()
                 }, error: { _ in
+                    subscriber.putNext(nil)
+                    subscriber.putCompletion()
                 }, completed: nil)
                 disposable.set(ActionDisposable {
                     signalDisposable?.dispose()
                 })
             })
+        } else {
+            subscriber.putNext(nil)
+            subscriber.putCompletion()
         }
         
         return ActionDisposable {
+            watchdog?.invalidate()
             if let requestId = requestId {
                 PHImageManager.default().cancelImageRequest(requestId)
             }
